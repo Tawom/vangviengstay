@@ -17,8 +17,8 @@
 
     <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
         <!-- Lazy-Loaded Image -->
-        {% if tour.image_url %}
-            <img src="{{ tour.image_url }}"
+        {% if tour.main_image_url %}
+            <img src="{{ tour.main_image_url }}"
                 alt="{{ tour.name }}"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         {% endif %}
