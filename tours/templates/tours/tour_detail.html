@@ -17,14 +17,10 @@
 
     <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
         <!-- Lazy-Loaded Image -->
-        {% if tour.main_image_url %}
-            <img 
-                src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'%3E%3C/svg%3E" 
-                data-src="{{ tour.main_image_url }}" 
-                alt="{{ tour.name }}" 
-                loading="lazy" 
-                class="lazy-load w-full h-64 md:h-96 object-cover"
-            >
+        {% if tour.image_url %}
+            <img src="{{ tour.image_url }}"
+                alt="{{ tour.name }}"
+                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
         {% endif %}
         
         <div class="p-8">
