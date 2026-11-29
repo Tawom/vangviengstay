@@ -1,10 +1,14 @@
 from datetime import date, timedelta, datetime
 
+import requests
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db.models import Q, Min, Max
+from django.http import JsonResponse
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language
 
@@ -16,6 +20,9 @@ from advisor.email_utils import (
     send_booking_request_email, 
     send_booking_declined_email
 )
+
+VANG_VIENG_LAT = 18.9235
+VANG_VIENG_LON = 102.4478
 
 
 # ==========================================
@@ -478,3 +485,103 @@ def owner_tour_edit(request, tour_id):
         'form': form,
         'title': f'Edit: {tour.name}'
     })
+
+
+# ==========================================
+# 5. 24-HOUR WEATHER & TOUR RECOMMENDATION API
+# ==========================================
+
+def get_tour_recommendation(max_rain_prob, total_rain_mm, max_wind, max_temp):
+    if total_rain_mm >= 3.0 or max_rain_prob >= 60:
+        return {
+            "badge": "Rain-Friendly Picks",
+            "title": "Best Fit: Cave Exploration & Riverside Chill",
+            "reason": "Showers expected in the next 24h—limestone caves stay sheltered while muddy trails are best skipped.",
+            "link": f"{reverse('tour_list')}?search=Cave",
+            "cta": "Filter Cave Tours",
+        }
+    if max_wind <= 12 and max_rain_prob < 25:
+        return {
+            "badge": "Prime All-Round Weather",
+            "title": "Best Fit: Hot Air Balloon, Kayaking & Zipline",
+            "reason": "Light winds and dry skies make the next 24 hours ideal for sunrise balloons and calm river paddling.",
+            "link": f"{reverse('tour_list')}?search=Kayaking",
+            "cta": "See Kayaking & Air Tours",
+        }
+    if max_temp >= 29 and max_rain_prob < 40:
+        return {
+            "badge": "Warm & Sunny",
+            "title": "Best Fit: Nam Song Kayaking, Tubing & Blue Lagoons",
+            "reason": "Warm temperatures ahead—perfect weather to cool off on the river or at the Blue Lagoons.",
+            "link": f"{reverse('tour_list')}?search=Kayaking",
+            "cta": "Browse Water Tours",
+        }
+    return {
+        "badge": "Great Trail Conditions",
+        "title": "Best Fit: Buggy Cars & Viewpoint Adventures",
+        "reason": "Comfortable breeze and manageable cloud cover—great for off-road buggy trails and karst viewpoints.",
+        "link": reverse("buggy_list"),
+        "cta": "View Buggy Cars",
+    }
+
+
+def weather_forecast_api(request):
+    lang = get_language() or getattr(request, "LANGUAGE_CODE", "en")
+    cache_key = f"vv_weather_24h_{lang}"
+    cached = cache.get(cache_key)
+    if cached:
+        return JsonResponse(cached)
+
+    url = "https://api.open-meteo.com/v1/forecast"
+    params = {
+        "latitude": VANG_VIENG_LAT,
+        "longitude": VANG_VIENG_LON,
+        "hourly": "temperature_2m,precipitation_probability,precipitation,wind_speed_10m,weather_code",
+        "forecast_hours": 24,
+        "timezone": "Asia/Vientiane",
+    }
+
+    try:
+        res = requests.get(url, params=params, timeout=5)
+        res.raise_for_status()
+        data = res.json()["hourly"]
+
+        # Filter daytime hours (07:00 to 18:00) for tour suitability
+        day_indices = [
+            i for i, t in enumerate(data["time"])
+            if 7 <= int(t.split("T")[1].split(":")[0]) <= 18
+        ] or list(range(len(data["time"])))
+
+        max_rain_prob = max(data["precipitation_probability"][i] for i in day_indices)
+        total_rain_mm = round(sum(data["precipitation"][i] for i in day_indices), 1)
+        max_wind = round(max(data["wind_speed_10m"][i] for i in day_indices), 1)
+        min_temp = round(min(data["temperature_2m"][i] for i in day_indices))
+        max_temp = round(max(data["temperature_2m"][i] for i in day_indices))
+
+        # 4 snapshots every 6 hours for compact display
+        snapshots = [
+            {
+                "time": data["time"][i].split("T")[1],
+                "temp": round(data["temperature_2m"][i]),
+                "rain_prob": data["precipitation_probability"][i],
+                "wind": round(data["wind_speed_10m"][i]),
+            }
+            for i in range(0, min(24, len(data["time"])), 6)
+        ]
+
+        payload = {
+            "summary": {
+                "temp_range": f"{min_temp}°–{max_temp}°C",
+                "max_rain_prob": max_rain_prob,
+                "total_rain_mm": total_rain_mm,
+                "max_wind": max_wind,
+            },
+            "snapshots": snapshots,
+            "recommendation": get_tour_recommendation(
+                max_rain_prob, total_rain_mm, max_wind, max_temp
+            ),
+        }
+        cache.set(cache_key, payload, 1800)  # Cache 30 mins
+        return JsonResponse(payload)
+    except Exception:
+        return JsonResponse({"error": "Weather unavailable"}, status=503)

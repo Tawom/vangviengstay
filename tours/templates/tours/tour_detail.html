@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 {% load humanize %}
 {% load i18n %}
 
@@ -16,12 +17,19 @@
     </a>
 
     <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
-        <!-- Lazy-Loaded Image -->
-        {% if tour.main_image_url %}
-            <img src="{{ tour.main_image_url }}"
-                alt="{{ tour.name }}"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-        {% endif %}
+        <!-- Tour Hero Image with Fallback -->
+        <div class="h-72 sm:h-96 bg-slate-100 overflow-hidden">
+            {% if tour.main_image_url %}
+                <img src="{{ tour.main_image_url }}"
+                     alt="{{ tour.name }}"
+                     onerror="this.onerror=null; this.src='{% static 'images/vangvieng-hero.png' %}';"
+                     class="w-full h-full object-cover">
+            {% else %}
+                <img src="{% static 'images/vangvieng-hero.png' %}"
+                     alt="{{ tour.name }}"
+                     class="w-full h-full object-cover">
+            {% endif %}
+        </div>
         
         <div class="p-8">
             <!-- Header -->
@@ -78,24 +86,19 @@
                         </p>
                     </div>
                 </div>
-                <!--
-                <div class="text-left md:text-right flex-shrink-0">
-                    <span class="text-3xl font-bold text-[#483D8B]">₭{{ tour.price_per_person|intcomma }}</span>
-                    <span class="text-gray-500"> /{% trans "person" %}</span>
-                </div>
-             -->
+
                 <!-- Price Badge -->
-            <div class="text-left md:text-right flex-shrink-0">
-            {% if tour.price_per_person and tour.price_per_person > 0 %}
-                {% if not tour.duration_hours or tour.duration_hours == 0 %}
-                    <span class="text-sm text-gray-500 block">{% trans "Starting from" %}</span>
-                {% endif %}
-                <span class="text-3xl font-bold text-[#483D8B]">₭{{ tour.price_per_person|intcomma }}</span>
-                <span class="text-gray-500"> /{% trans "person" %}</span>
-            {% else %}
-                <span class="text-2xl font-bold text-[#483D8B]">{% trans "View Price Options" %}</span>
-            {% endif %}
-            </div>
+                <div class="text-left md:text-right flex-shrink-0">
+                    {% if tour.price_per_person and tour.price_per_person > 0 %}
+                        {% if not tour.duration_hours or tour.duration_hours == 0 %}
+                            <span class="text-sm text-gray-500 block">{% trans "Starting from" %}</span>
+                        {% endif %}
+                        <span class="text-3xl font-bold text-[#483D8B]">₭{{ tour.price_per_person|intcomma }}</span>
+                        <span class="text-gray-500"> /{% trans "person" %}</span>
+                    {% else %}
+                        <span class="text-2xl font-bold text-[#483D8B]">{% trans "View Price Options" %}</span>
+                    {% endif %}
+                </div>
             </div>
 
             <!-- ✅ MULTI-LANGUAGE DESCRIPTION (Safe filter allows rich HTML content from the admin) -->

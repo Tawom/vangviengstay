@@ -10,6 +10,7 @@ from django.conf.urls.static import static
 from django.conf.urls.i18n import i18n_patterns
 from django.views.generic import TemplateView
 from guesthouse import views as guesthouse_views
+from tours.views import weather_forecast_api
 
 from .sitemaps import (
     StaticSitemap,
@@ -47,7 +48,7 @@ urlpatterns = [
     path('accounts/signup/phone/', guesthouse_views.signup_phone, name='signup_phone'),
     path('accounts/verify-email/<str:token>/', guesthouse_views.verify_email, name='verify_email'),
     path('accounts/resend-verification/', guesthouse_views.resend_verification, name='resend_verification'),
-
+    path("api/weather-24h/", weather_forecast_api, name="weather_forecast_api"),
     # Analytics (no language prefix)
     path('analytics/', include('analytics.urls')),
 
@@ -119,3 +120,7 @@ urlpatterns += i18n_patterns(
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+
+
+
+
