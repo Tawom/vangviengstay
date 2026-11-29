@@ -148,22 +148,29 @@
     </div>
 
     <!-- Contact Info Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
-        <div class="pro-card p-5 text-center">
-            <div class="text-2xl mb-2">📧</div>
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "Email" %}</p>
-            <p class="font-semibold text-slate-900 mt-1 text-sm">info@vangviengstay.com</p>
-        </div>
-        <div class="pro-card p-5 text-center">
-            <div class="text-2xl mb-2">📱</div>
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "WhatsApp" %}</p>
-            <p class="font-semibold text-slate-900 mt-1 text-sm">+856 20 979 25169</p>
-        </div>
-        <div class="pro-card p-5 text-center">
-            <div class="text-2xl mb-2">⏰</div>
-            <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "Response Time" %}</p>
-            <p class="font-semibold text-slate-900 mt-1 text-sm">{% trans "Within 24 hours" %}</p>
-        </div>
+    <!-- Contact Info Cards -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-8">
+    <a href="mailto:info@vangviengstay.com"
+       class="pro-card p-5 text-center block transition hover:shadow-md">
+        <div class="text-2xl mb-2">📧</div>
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "Email" %}</p>
+        <p class="font-semibold text-slate-900 mt-1 text-sm">info@vangviengstay.com</p>
+    </a>
+
+    <a href="https://wa.me/8562097925169?text=Hello%20Vang%20Vieng%20Stay%2C%20I%20would%20like%20to%20inquire%20about..."
+       target="_blank"
+       rel="noopener noreferrer"
+       class="pro-card p-5 text-center block transition hover:shadow-md">
+        <div class="text-2xl mb-2">📱</div>
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "WhatsApp" %}</p>
+        <p class="font-semibold text-slate-900 mt-1 text-sm">+856 20 979 25169</p>
+    </a>
+
+    <div class="pro-card p-5 text-center">
+        <div class="text-2xl mb-2">⏰</div>
+        <p class="text-xs font-medium uppercase tracking-wider text-slate-500">{% trans "Response Time" %}</p>
+        <p class="font-semibold text-slate-900 mt-1 text-sm">{% trans "Within 24 hours" %}</p>
     </div>
+</div>
 </div>
 {% endblock %}
