@@ -144,6 +144,7 @@
                         <i class="fa-solid fa-cloud-sun"></i>
                         {% trans "Next 24 Hours in Vang Vieng" %}
                     </span>
+                    <span id="vv-weather-window" class="text-xs font-medium text-slate-500"></span>
                     <span id="vv-weather-badge" class="inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                         {% trans "Live Forecast" %}
                     </span>
@@ -353,13 +354,22 @@
 <script>
     document.addEventListener('DOMContentLoaded', async function() {
         const tourDateInput = document.querySelector('input[name="tour_date"]');
-        const today = new Date().toISOString().split('T')[0];
         if (tourDateInput) {
-            tourDateInput.setAttribute('min', today);
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            tourDateInput.setAttribute('min', `${yyyy}-${mm}-${dd}`);
         }
 
         const widget = document.getElementById('vv-weather-widget');
         if (!widget) return;
+
+        const escapeHtml = (str) => String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
 
         try {
             const res = await fetch("{% url 'weather_forecast_api' %}");
@@ -369,6 +379,11 @@
             document.getElementById('vv-weather-badge').textContent = data.recommendation.badge;
             document.getElementById('vv-tour-title').textContent = data.recommendation.title;
             document.getElementById('vv-tour-reason').textContent = data.recommendation.reason;
+
+            const windowEl = document.getElementById('vv-weather-window');
+            if (windowEl && data.summary.window_label) {
+                windowEl.textContent = `· ${data.summary.window_label}`;
+            }
 
             const cta = document.getElementById('vv-tour-cta');
             const ctaText = document.getElementById('vv-tour-cta-text');
@@ -382,12 +397,13 @@
 
             const snapBox = document.getElementById('vv-snapshots');
             snapBox.innerHTML = data.snapshots.map(s => `
-                <div class="bg-white rounded-xl p-2.5 border border-slate-200/70">
-                    <div class="font-bold text-slate-700">${s.time}</div>
-                    <div class="text-slate-900 font-extrabold text-sm mt-0.5">${s.temp}°C</div>
+                <div class="bg-white rounded-xl p-2.5 border border-slate-200/70 flex flex-col justify-center">
+                    ${s.day_label ? `<div class="text-[10px] font-bold uppercase tracking-wide text-[#483D8B]">${escapeHtml(s.day_label)}</div>` : ''}
+                    <div class="font-bold text-slate-700">${escapeHtml(s.time)}</div>
+                    <div class="text-slate-900 font-extrabold text-sm mt-0.5">${Number(s.temp)}°C</div>
                     <div class="text-slate-500 text-[11px] mt-0.5">
-                        <i class="fa-solid fa-droplet text-sky-500"></i> ${s.rain_prob}% ·
-                        <i class="fa-solid fa-wind text-teal-600"></i> ${s.wind}k
+                        <i class="fa-solid fa-droplet text-sky-500"></i> ${Number(s.rain_prob)}% ·
+                        <i class="fa-solid fa-wind text-teal-600"></i> ${Number(s.wind)}k
                     </div>
                 </div>
             `).join('');

@@ -525,9 +525,17 @@ def get_tour_recommendation(max_rain_prob, total_rain_mm, max_wind, max_temp):
     }
 
 
+SLOT_LABELS = {
+    6: "Sunrise",
+    10: "Morning",
+    14: "Afternoon",
+    17: "Sunset",
+}
+
+
 def weather_forecast_api(request):
     lang = get_language() or getattr(request, "LANGUAGE_CODE", "en")
-    cache_key = f"vv_weather_24h_{lang}"
+    cache_key = f"vv_weather_24h_v3_{lang}"
     cached = cache.get(cache_key)
     if cached:
         return JsonResponse(cached)
@@ -546,11 +554,25 @@ def weather_forecast_api(request):
         res.raise_for_status()
         data = res.json()["hourly"]
 
-        # Filter daytime hours (07:00 to 18:00) for tour suitability
+        times = data.get("time") or []
+        parsed_times = [datetime.fromisoformat(t) for t in times]
+
+        window_label = ""
+        base_date = None
+        if parsed_times:
+            start_dt = parsed_times[0]
+            end_dt = parsed_times[-1]
+            base_date = start_dt.date()
+            window_label = (
+                f"{start_dt.strftime('%d %b %Y')} · "
+                f"Until {end_dt.strftime('%d %b, %H:%M')}"
+            )
+
+        # Include early sunrise flights (05:00) through sunset flights (18:00)
         day_indices = [
-            i for i, t in enumerate(data["time"])
-            if 7 <= int(t.split("T")[1].split(":")[0]) <= 18
-        ] or list(range(len(data["time"])))
+            i for i, dt in enumerate(parsed_times)
+            if 5 <= dt.hour <= 18
+        ] or list(range(len(parsed_times)))
 
         max_rain_prob = max(data["precipitation_probability"][i] for i in day_indices)
         total_rain_mm = round(sum(data["precipitation"][i] for i in day_indices), 1)
@@ -558,19 +580,46 @@ def weather_forecast_api(request):
         min_temp = round(min(data["temperature_2m"][i] for i in day_indices))
         max_temp = round(max(data["temperature_2m"][i] for i in day_indices))
 
-        # 4 snapshots every 6 hours for compact display
-        snapshots = [
-            {
-                "time": data["time"][i].split("T")[1],
+        # Check wind specifically during Sunrise (05:00-08:00) & Sunset (16:00-18:00) flight windows
+        flight_indices = [
+            i for i, dt in enumerate(parsed_times)
+            if dt.hour in (5, 6, 7, 8, 16, 17, 18)
+        ] or day_indices
+        flight_max_wind = round(max(data["wind_speed_10m"][i] for i in flight_indices), 1)
+        flight_max_rain = max(data["precipitation_probability"][i] for i in flight_indices)
+
+        # Pick the 4 upcoming key tour windows (Sunrise 06:00, Morning 10:00, Afternoon 14:00, Sunset 17:00)
+        target_indices = [
+            i for i, dt in enumerate(parsed_times)
+            if dt.hour in SLOT_LABELS
+        ][:4]
+
+        # Fallback to 6-hour intervals if fewer than 4 slots match
+        if len(target_indices) < 4:
+            target_indices = list(range(0, min(24, len(parsed_times)), 6))
+
+        snapshots = []
+        for i in target_indices:
+            dt = parsed_times[i]
+            day_prefix = (
+                dt.strftime("%d %b")
+                if base_date and dt.date() > base_date
+                else ""
+            )
+            slot_name = SLOT_LABELS.get(dt.hour, "")
+            day_label = " · ".join(part for part in (day_prefix, slot_name) if part)
+
+            snapshots.append({
+                "day_label": day_label,
+                "time": dt.strftime("%H:%M"),
                 "temp": round(data["temperature_2m"][i]),
                 "rain_prob": data["precipitation_probability"][i],
                 "wind": round(data["wind_speed_10m"][i]),
-            }
-            for i in range(0, min(24, len(data["time"])), 6)
-        ]
+            })
 
         payload = {
             "summary": {
+                "window_label": window_label,
                 "temp_range": f"{min_temp}°–{max_temp}°C",
                 "max_rain_prob": max_rain_prob,
                 "total_rain_mm": total_rain_mm,
@@ -578,7 +627,10 @@ def weather_forecast_api(request):
             },
             "snapshots": snapshots,
             "recommendation": get_tour_recommendation(
-                max_rain_prob, total_rain_mm, max_wind, max_temp
+                flight_max_rain if flight_max_wind <= 12 and flight_max_rain < 25 else max_rain_prob,
+                total_rain_mm,
+                flight_max_wind if flight_max_wind <= 12 else max_wind,
+                max_temp,
             ),
         }
         cache.set(cache_key, payload, 1800)  # Cache 30 mins
