@@ -106,6 +106,7 @@ urlpatterns += i18n_patterns(
     path('ai-assistant/', include('ai_assistant.urls')),
     path('plan-my-trip/', include('trip_planner.urls')),
     path('terms-of-service/', TemplateView.as_view(template_name='pages/terms_of_service.html'), name='terms_of_service'),
+    path('about/', include('about.urls')),
 
     # --- Root Homepage / Catch-All App URLs (keep last) ---
     path('', include('tours.urls')),                # ✅ TOURS IS NOW THE HOMEPAGE

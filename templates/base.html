@@ -204,6 +204,9 @@
                         <i class="fa-solid fa-route text-xs"></i>
                         {% trans "Plan My Trip" %}
                     </a>
+                    <a href="{% url 'about' %}" class="px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition">
+                        {% trans "About" %}
+                    </a>
                     <a href="{% url 'inquiry' %}" class="px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition">
                         {% trans "Contact" %}
                     </a>
@@ -364,6 +367,10 @@
                     <i class="fa-solid fa-route w-4 text-center"></i>
                     {% trans "Plan My Trip" %}
                 </a>
+                <a href="{% url 'about' %}" class="flex items-center gap-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 py-2.5 px-3 rounded-xl transition">
+                    <i class="fa-solid fa-circle-info w-4 text-center text-slate-500"></i>
+                    {% trans "About" %}
+                </a>
                 <a href="{% url 'inquiry' %}" class="flex items-center gap-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 py-2.5 px-3 rounded-xl transition">
                     <i class="fa-solid fa-envelope w-4 text-center text-slate-500"></i>
                     {% trans "Contact" %}
@@ -479,6 +486,7 @@
             <div>
                 <h4 class="font-display text-white font-bold mb-2.5">{% trans "Support" %}</h4>
                 <ul class="space-y-1.5">
+                    <li><a href="{% url 'about' %}" class="hover:text-white transition">{% trans "About Us" %}</a></li>
                     <li><a href="{% url 'inquiry' %}" class="hover:text-white transition">{% trans "Contact Us" %}</a></li>
                     <li><a href="{% url 'terms_of_service' %}" class="hover:text-white transition">{% trans "Terms of Service" %}</a></li>
                 </ul>

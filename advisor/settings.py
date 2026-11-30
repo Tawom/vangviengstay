@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'analytics',
     'inquiry',
     'trip_planner',
+    'about',
 ]
 # Add REST Framework settings at the bottom of the file
 REST_FRAMEWORK = {
