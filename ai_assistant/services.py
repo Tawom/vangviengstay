@@ -67,7 +67,7 @@ If the provided documents do not contain enough information to answer the questi
                 "Content-Type": "application/json"
             },
             json={
-                "model": "deepseek-chat",
+                "model": "deepseek-flash",
                 "messages": [
                     {
                         "role": "system",
