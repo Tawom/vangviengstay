@@ -2129,3 +2129,18 @@ msgstr "ກັບໄປໜ້າຫຼັກ"
 
 msgid "Contact for Price"
 msgstr "ສອບຖາມລາຄາ"
+
+msgid "VangVieng Stay"
+msgstr "ວັງວຽງ ສະເຕ"
+
+msgid "Laos"
+msgstr "ປະເທດລາວ"
+
+msgid "About"
+msgstr "ກ່ຽວກັບ"
+
+msgid "About Us"
+msgstr "ກ່ຽວກັບພວກເຮົາ"
+
+msgid "Your trusted platform for unforgettable tours, expert local guides, motorbike rentals, and buggy car adventures."
+msgstr "ແພລດຟອມທີ່ທ່ານວາງໃຈໄດ້ ສໍາລັບທົວທີ່ໜ້າປະທັບໃຈ, ໄກ້ທ້ອງຖິ່ນມີອາຊີບ ບໍລິການເຊົ່າລົດຈັກ ແລະ ການຜະຈົນໄພດວ້ຍລົດບັກກີ້."
