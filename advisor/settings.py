@@ -255,3 +255,5 @@ else:
 
 CHROMA_PERSIST_DIR = BASE_DIR / "chroma_db"
 CHROMA_COLLECTION_NAME = "tour_kb_en"
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
