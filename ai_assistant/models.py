@@ -46,9 +46,9 @@ class PolicyDocument(models.Model):
     def __str__(self):
         return f"{self.title} ({self.get_language_display()})"
 
-
 class Conversation(models.Model):
     session_id = models.CharField(max_length=100, db_index=True)
+    language = models.CharField(max_length=10, default="en", db_index=True)
     user_message = models.TextField()
     bot_response = models.TextField()
     relevant_docs = models.JSONField(default=list)

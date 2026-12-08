@@ -1,133 +1,170 @@
-import requests
 from django.conf import settings
-from .mongodb_service import vector_search, get_all_policies
+from langchain_huggingface import HuggingFaceEmbeddings
+import requests
 
-OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+from .chroma_service import get_all_policies, vector_search
+
+EMBEDDING_MODEL = getattr(
+    settings, "CHROMA_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
+)
+DEEPSEEK_API_URL = getattr(
+    settings, "DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions"
+)
+DEEPSEEK_MODEL = getattr(settings, "DEEPSEEK_MODEL", "deepseek-flash")
+
+# Below this threshold, send every document to DeepSeek (no search needed).
+# Above it, use vector search.
+FULL_CONTEXT_LIMIT = 25
 
 # Language name mapping for the AI prompt
 LANGUAGE_NAMES = {
-    'en': 'English',
-    'lo': 'Lao',
-    'zh': 'Chinese',
-    'th': 'Thai',
-    'vi': 'Vietnamese',
-    'fr': 'French',
+    "en": "English",
+    "lo": "Lao",
+    "zh": "Chinese",
+    "th": "Thai",
+    "vi": "Vietnamese",
+    "fr": "French",
 }
 
-def get_embedding(text):
-    """Get embedding from local Ollama"""
-    try:
-        response = requests.post(
-            f"{OLLAMA_BASE_URL}/api/embed",
-            json={"model": "nomic-embed-text", "input": text},
-            timeout=10
+_embeddings: HuggingFaceEmbeddings | None = None
+
+
+def get_embeddings_model() -> HuggingFaceEmbeddings:
+    """Lazily initialize the shared HuggingFaceEmbeddings model."""
+    global _embeddings
+    if _embeddings is None:
+        _embeddings = HuggingFaceEmbeddings(
+            model_name=EMBEDDING_MODEL,
+            encode_kwargs={"normalize_embeddings": True},
         )
-        response.raise_for_status()
-        return response.json().get('embeddings', [None])[0]
+    return _embeddings
+
+
+def get_embedding(text: str) -> list[float] | None:
+    """Get query embedding using LangChain HuggingFaceEmbeddings."""
+    try:
+        return get_embeddings_model().embed_query(text)
     except Exception as e:
-        print(f"⚠️ Ollama embedding error: {e}")
+        print(f"⚠️ LangChain embedding error: {e}")
         return None
 
-def search_relevant_docs(query, top_k=3, language='en'):
-    """Find most relevant policy documents using MongoDB Vector Search"""
+
+def search_relevant_docs(query: str, top_k: int = 3, language: str = "en"):
+    """Find most relevant tour/policy chunks using ChromaDB vector search."""
     query_embedding = get_embedding(query)
     if not query_embedding:
         return []
-    
+
     return vector_search(query_embedding, top_k=top_k, language=language)
 
-def generate_response(query, relevant_docs, language='en'):
-    """Generate response using DeepSeek Chat API with language awareness"""
-    context = "\n\n".join([f"[{doc.title}]:\n{doc.content}" for doc in relevant_docs])
-    target_language = LANGUAGE_NAMES.get(language, 'English')
-    
+
+def generate_response(
+    query: str,
+    relevant_docs: list,
+    language: str = "en",
+    weather_context: str = "",
+) -> str:
+    """Generate response using DeepSeek Chat API with language and weather awareness."""
+    context = "\n\n".join(
+        [f"[{doc.title}]:\n{doc.content}" for doc in relevant_docs]
+    )
+    target_language = LANGUAGE_NAMES.get(language, "English")
+    weather_section = f"{weather_context}\n\n" if weather_context else ""
+
     system_prompt = f"""You are a helpful AI assistant for Vang Vieng Stay, a booking platform in Vang Vieng, Laos.
 
-Answer the user's question based ONLY on the provided policy documents.
+Answer the user's question based ONLY on the provided policy documents and live weather data (when provided).
 
 IMPORTANT LANGUAGE RULES:
 - You MUST respond entirely in {target_language}.
 - Keep these EXACTLY as written (do NOT translate or convert):
-  * Prices and currency (e.g., ₭250,000 LAK, $30 USD)
-  * Email addresses (support@vangviengstay.com)
-  * Phone numbers and URLs
-  * Times, dates, and booking reference formats (VV-XXXX, TV-XXXX, etc.)
-  * Business and operator names
+  - Prices and currency (e.g., ₭250,000 LAK, $30 USD)
+  - Email addresses (support@vangviengstay.com)
+  - Phone numbers and URLs
+  - Times, dates, and booking reference formats (VV-XXXX, TV-XXXX, etc.)
+  - Business and operator names
 - If a technical term is difficult to translate, keep it in English in parentheses.
 
-If the provided documents do not contain enough information to answer the question, respond in {target_language}:
+If the provided documents and weather data do not contain enough information to answer the question, respond in {target_language}:
 "I don't have specific information about that. Please contact us directly at support@vangviengstay.com for more details."
 """
 
     try:
         response = requests.post(
-            "https://api.deepseek.com/v1/chat/completions",
+            DEEPSEEK_API_URL,
             headers={
                 "Authorization": f"Bearer {settings.DEEPSEEK_API_KEY}",
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
             },
             json={
-                "model": "deepseek-flash",
+                "model": DEEPSEEK_MODEL,
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": system_prompt
-                    },
+                    {"role": "system", "content": system_prompt},
                     {
                         "role": "user",
-                        "content": f"Policy Documents:\n{context}\n\nQuestion: {query}"
-                    }
+                        "content": (
+                            f"{weather_section}Policy Documents:\n{context}\n\n"
+                            f"Question: {query}"
+                        ),
+                    },
                 ],
-                "temperature": 0.3,  # Lowered for more factual, consistent responses
-                "max_tokens": 800    # Increased slightly for detailed answers
+                "temperature": 0.3,
+                "max_tokens": 800,
             },
-            timeout=30
+            timeout=30,
         )
         response.raise_for_status()
-        return response.json()['choices'][0]['message']['content']
+        return response.json()["choices"][0]["message"]["content"]
     except Exception as e:
         print(f"❌ DeepSeek API Error: {e}")
-        return f"I'm sorry, I'm having trouble connecting right now. Please contact us directly at support@vangviengstay.com."
+        return (
+            "I'm sorry, I'm having trouble connecting right now. "
+            "Please contact us directly at support@vangviengstay.com."
+        )
 
-# Below this threshold, send every document to DeepSeek (no search needed).
-# Above it, use vector search (requires local Ollama).
-FULL_CONTEXT_LIMIT = 25
 
-def get_ai_response(query, language='en'):
+def get_ai_response(query: str, language: str = "en", weather_context: str = ""):
     """
-    Small knowledge base -> send all docs (works on server, read-only).
-    Large knowledge base -> vector search (requires Ollama, i.e. your Mac).
-    
-    Args:
-        query: The user's question
-        language: The target language code ('en', 'lo', etc.)
+    Small knowledge base -> send all docs.
+    Large knowledge base -> vector search.
     """
+    normalized_lang = (language or "en").strip().lower().split("-")[0]
+
     # 1. Get documents filtered by the target language
-    all_docs = get_all_policies(language=language)
+    all_docs = get_all_policies(language=normalized_lang)
 
     if not all_docs:
-        # 2. Fallback to English if target language has no docs yet (e.g., Lao not translated yet)
-        if language != 'en':
-            print(f"⚠️ No documents found for '{language}', falling back to English docs.")
-            all_docs = get_all_policies(language='en')
-        else:
-            return ("I don't have any policy information loaded yet. "
-                    "Please contact us directly via WhatsApp or email."), []
+        # 2. Fallback to English if target language has no docs yet
+        if normalized_lang != "en":
+            print(
+                f"⚠️ No documents found for '{normalized_lang}', falling back to English docs."
+            )
+            all_docs = get_all_policies(language="en")
+        elif not weather_context:
+            return (
+                "I don't have any policy information loaded yet. "
+                "Please contact us directly via WhatsApp or email."
+            ), []
 
     # 3. Decide whether to use vector search or send all docs
     if len(all_docs) <= FULL_CONTEXT_LIMIT:
         relevant_docs = all_docs
     else:
-        relevant_docs = search_relevant_docs(query, top_k=4, language=language)
-        
+        relevant_docs = search_relevant_docs(query, top_k=4, language=normalized_lang)
+
         # 4. Fallback to English search if target language search yields nothing
-        if not relevant_docs and language != 'en':
-            relevant_docs = search_relevant_docs(query, top_k=4, language='en')
-        
+        if not relevant_docs and normalized_lang != "en":
+            relevant_docs = search_relevant_docs(query, top_k=4, language="en")
+
         # 5. Final safe fallback to prevent dead-ends
         if not relevant_docs:
             relevant_docs = all_docs[:4]
 
     # 6. Generate response (AI will still respond in target language even if context is English)
-    response = generate_response(query, relevant_docs, language=language)
+    response = generate_response(
+        query,
+        relevant_docs,
+        language=normalized_lang,
+        weather_context=weather_context,
+    )
     return response, relevant_docs

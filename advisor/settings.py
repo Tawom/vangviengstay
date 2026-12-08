@@ -252,3 +252,6 @@ if DEBUG:
 else:
     # 🚀 PRODUCTION: Use Resend HTTP API to bypass SMTP port blocks.
     EMAIL_BACKEND = 'advisor.resend_backend.ResendBackend'
+
+CHROMA_PERSIST_DIR = BASE_DIR / "chroma_db"
+CHROMA_COLLECTION_NAME = "tour_kb_en"
