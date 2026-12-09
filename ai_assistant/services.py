@@ -1,12 +1,12 @@
 from django.conf import settings
-from langchain_huggingface import HuggingFaceEmbeddings
 import requests
 
-from .chroma_service import get_all_policies, vector_search
+# Point this to your MongoDB Atlas service module instead of .chroma_service
+from .mongodb_service import get_all_policies, vector_search
 
-EMBEDDING_MODEL = getattr(
-    settings, "CHROMA_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
-)
+OLLAMA_BASE_URL = getattr(settings, "OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_EMBED_MODEL = getattr(settings, "OLLAMA_EMBED_MODEL", "nomic-embed-text:latest")
+
 DEEPSEEK_API_URL = getattr(
     settings, "DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions"
 )
@@ -26,26 +26,30 @@ LANGUAGE_NAMES = {
     "fr": "French",
 }
 
-_embeddings: HuggingFaceEmbeddings | None = None
-
-
-def get_embeddings_model() -> HuggingFaceEmbeddings:
-    """Lazily initialize the shared HuggingFaceEmbeddings model."""
-    global _embeddings
-    if _embeddings is None:
-        _embeddings = HuggingFaceEmbeddings(
-            model_name=EMBEDDING_MODEL,
-            encode_kwargs={"normalize_embeddings": True},
-        )
-    return _embeddings
-
 
 def get_embedding(text: str) -> list[float] | None:
-    """Get query embedding using LangChain HuggingFaceEmbeddings."""
+    """Generate a query embedding using Ollama's nomic-embed-text:latest model."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return None
+
     try:
-        return get_embeddings_model().embed_query(text)
+        response = requests.post(
+            f"{OLLAMA_BASE_URL}/api/embed",
+            json={
+                "model": OLLAMA_EMBED_MODEL,
+                "input": cleaned,
+            },
+            timeout=15,
+        )
+        response.raise_for_status()
+        data = response.json()
+        embeddings = data.get("embeddings") or []
+        if embeddings and isinstance(embeddings[0], list):
+            return embeddings[0]
+        return None
     except Exception as e:
-        print(f"⚠️ LangChain embedding error: {e}")
+        print(f"⚠️ Ollama embedding error: {e}")
         return None
 
 
@@ -70,7 +74,7 @@ Rules:
         response = requests.post(
             DEEPSEEK_API_URL,
             headers={
-                "Authorization": f"Bearer {settings.DEEPSEEK_API_KEY}",
+                "Authorization": f"Bearer {getattr(settings, 'DEEPSEEK_API_KEY', '')}",
                 "Content-Type": "application/json",
             },
             json={
@@ -97,7 +101,7 @@ Rules:
 
 
 def search_relevant_docs(query: str, top_k: int = 3, language: str = "en"):
-    """Find most relevant tour/policy chunks using ChromaDB vector search."""
+    """Find most relevant tour/policy chunks using MongoDB Atlas vector search."""
     query_embedding = get_embedding(query)
     if not query_embedding:
         return []
@@ -154,7 +158,7 @@ If the provided documents and weather data do not contain enough information to 
         response = requests.post(
             DEEPSEEK_API_URL,
             headers={
-                "Authorization": f"Bearer {settings.DEEPSEEK_API_KEY}",
+                "Authorization": f"Bearer {getattr(settings, 'DEEPSEEK_API_KEY', '')}",
                 "Content-Type": "application/json",
             },
             json={
