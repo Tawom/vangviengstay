@@ -4,7 +4,17 @@ from .models import Inquiry
 
 class InquiryForm(forms.ModelForm):
     """Clean, professional inquiry form for customers."""
-    
+
+    website = forms.CharField(
+        required=False,
+        label='',
+        widget=forms.TextInput(attrs={
+            'autocomplete': 'off',
+            'tabindex': '-1',
+            'aria-hidden': 'true',
+        }),
+    )
+
     class Meta:
         model = Inquiry
         fields = ['name', 'email', 'phone', 'subject', 'message']

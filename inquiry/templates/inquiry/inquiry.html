@@ -72,7 +72,7 @@
 
         {% if messages %}
             {% for message in messages %}
-                <div class="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-sm font-medium">
+                <div class="mb-6 p-4 {% if message.tags == 'error' %}bg-red-50 border-red-200 text-red-800{% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %} border rounded-xl text-sm font-medium">
                     {{ message }}
                 </div>
             {% endfor %}
@@ -80,6 +80,11 @@
 
         <form method="post" class="contact-form space-y-5">
             {% csrf_token %}
+
+            <div aria-hidden="true" style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;">
+                <label for="{{ form.website.id_for_label }}">Leave this field empty</label>
+                {{ form.website }}
+            </div>
 
             <!-- Name & Email Row -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
